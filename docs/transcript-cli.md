@@ -267,6 +267,7 @@ type Meeting = {
   timestamp_ms: number
   duration_ms: number
   application: string | null
+  meet_code: string | null // the Google Meet code ("abc-defg-hij") of the detected call, else of the Meet link of the calendar event the recording started for or was matched to; null otherwise
   status: "starting" | "recording" | "transcribing" | "complete" | "interrupted" | "failed"
   in_progress: boolean
   transcript_source: "final" | "rolling" | "missing" // older builds also reported "draft"

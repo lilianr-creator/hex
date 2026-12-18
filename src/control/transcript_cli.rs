@@ -613,6 +613,8 @@ struct MeetingRow<'a> {
     timestamp_ms: u64,
     duration_ms: u64,
     application: Option<&'a str>,
+    /// The Google Meet code the recording was started for, `null` for none.
+    meet_code: Option<&'a str>,
     status: crate::meeting::MeetingStatus,
     in_progress: bool,
     transcript_source: &'static str,
@@ -635,6 +637,7 @@ fn meeting_row(meeting: &Meeting, now: u64, tags: bool) -> MeetingRow<'_> {
         timestamp_ms: meeting.start_ms(),
         duration_ms: meeting.duration_ms(now),
         application: meeting.manifest.app.as_deref(),
+        meet_code: meeting.manifest.meet_code.as_deref(),
         status: meeting.status,
         in_progress: meeting.in_progress,
         transcript_source: match meeting.source {

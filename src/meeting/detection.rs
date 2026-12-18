@@ -154,6 +154,7 @@ impl MeetingCandidate {
             app: self.app_label(),
             application: self.application.clone(),
             calendar: None,
+            meet_code: self.call.clone().filter(|code| is_google_meet_code(code)),
             title_source: if self.source == MeetingSource::Manual {
                 crate::meeting::TitleSource::User
             } else {
@@ -872,6 +873,15 @@ fn google_meet_title_code(title: &str) -> Option<String> {
         let rest = cleaned.strip_prefix(prefix)?.trim();
         is_google_meet_code(rest).then(|| rest.to_string())
     })
+}
+
+/// The Google Meet code (`abc-defg-hij`) a Meet call's address names; a
+/// nickname path, or any other address, has none.
+pub(crate) fn meet_code(url: &Url) -> Option<String> {
+    is_google_meet_call(url)
+        .then(|| google_meet_url_code(url))
+        .flatten()
+        .filter(|code| is_google_meet_code(code))
 }
 
 fn is_google_meet_code(value: &str) -> bool {
@@ -1834,6 +1844,39 @@ mod tests {
                 "{address}"
             );
         }
+    }
+
+    #[test]
+    fn a_meet_call_starts_its_recording_with_its_meet_code() {
+        let start = |url: Option<&str>, title: &str| {
+            candidate_from_context(&context("Brave Browser", url, title))
+                .unwrap()
+                .recording_start()
+                .meet_code
+        };
+        assert_eq!(
+            start(
+                Some("https://meet.google.com/meet/abc-defg-hij?authuser=0"),
+                "Design sync - Google Meet"
+            )
+            .as_deref(),
+            Some("abc-defg-hij")
+        );
+        // Without the page address, a tab title that shows the code names it.
+        assert_eq!(
+            start(None, "Meet - abc-defg-hij").as_deref(),
+            Some("abc-defg-hij")
+        );
+        // A nickname still tells calls apart, but it is no Meet code.
+        assert_eq!(
+            start(Some("https://meet.google.com/team-sync"), "Team sync"),
+            None
+        );
+        assert_eq!(
+            meet_code(&Url::parse("https://zoom.us/j/abc-defg-hij").unwrap()),
+            None
+        );
+        assert_eq!(MeetingCandidate::manual().recording_start().meet_code, None);
     }
 
     #[test]

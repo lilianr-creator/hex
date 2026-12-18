@@ -784,6 +784,33 @@ fn a_named_speaker_shows_in_meeting_json_and_subtitles() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+/// A meeting started for a Meet carries its code in both `show` and `list`;
+/// older manifests read `null` (`meeting_json_contract_snapshot`).
+#[test]
+fn a_meet_code_shows_in_meeting_json() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/meetings");
+    let id = "1790000500000-1002";
+    let root = std::env::temp_dir().join(format!("hex-cli-meet-code-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    copy_dir_all(&fixtures.join(id), &root.join(id));
+    let path = root.join(id).join("manifest.json");
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    manifest["meet_code"] = "abc-defg-hij".into();
+    fs::write(&path, manifest.to_string()).unwrap();
+
+    let meeting = Library::new(&root).meeting(id).unwrap();
+    let json = meeting_json(&meeting, OffsetRange::default(), NOW, false).unwrap();
+    assert_eq!(json["meeting"]["meet_code"], "abc-defg-hij");
+    let scan = crate::meeting::query::Scan {
+        meetings: vec![meeting],
+        skipped: vec![],
+    };
+    let list = meeting_list_json(&scan, 20, NOW, false);
+    assert_eq!(list["meetings"][0]["meet_code"], "abc-defg-hij");
+    fs::remove_dir_all(&root).unwrap();
+}
+
 #[test]
 fn subtitles_follow_the_range_and_need_the_labs_toggle() {
     let library =

@@ -636,6 +636,7 @@ mod tests {
             notes: None,
             notes_error: None,
             calendar: None,
+            meet_code: None,
             title_source: None,
             chapters: Vec::new(),
             tags: Vec::new(),

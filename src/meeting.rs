@@ -129,6 +129,9 @@ pub struct MeetingStart {
     pub application: Option<String>,
     /// The calendar event the recording was started for.
     pub calendar: Option<MeetingCalendar>,
+    /// The Google Meet code (`abc-defg-hij`) of the detected call, or of
+    /// the calendar event's Meet link.
+    pub meet_code: Option<String>,
     /// Where `title` came from; ignored without a title.
     pub title_source: TitleSource,
 }
@@ -275,6 +278,11 @@ pub struct MeetingManifest {
     /// The calendar event the recording was started for, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calendar: Option<MeetingCalendar>,
+    /// The Google Meet code (`abc-defg-hij`) the recording was started for:
+    /// the detected call's, else the calendar event's Meet link's. Lets a
+    /// meeting be matched to its calendar event when it starts late.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meet_code: Option<String>,
     /// Where `title` came from. Older manifests have none: a title other
     /// than the default one counts as the user's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -541,6 +549,7 @@ pub fn record(
         notes: None,
         notes_error: None,
         calendar: start.calendar,
+        meet_code: start.meet_code,
         title_source: None,
         chapters: Vec::new(),
         tags: Vec::new(),

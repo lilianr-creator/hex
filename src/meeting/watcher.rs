@@ -46,7 +46,7 @@ use browser_probe::{
 
 #[cfg(test)]
 use calendar_sync::calendar_snooze;
-use calendar_sync::{calendar_context, calendar_start, snooze_calendar_call};
+use calendar_sync::{calendar_context, calendar_meet_code, calendar_start, snooze_calendar_call};
 
 pub(crate) enum ControllerCommand {
     Record(MeetingCandidate, Option<OfferId>),
@@ -949,6 +949,11 @@ impl Reminders {
             crate::calendar::match_active_meeting(&self.meetings, now_ms, provider)
         {
             start.meeting.calendar = Some(calendar_context(meeting));
+            // The detected call's own code wins; a call Hex saw no code for
+            // (a tab title alone, a manual recording) takes the event's.
+            if start.meeting.meet_code.is_none() {
+                start.meeting.meet_code = calendar_meet_code(meeting);
+            }
             // A title the user typed (`hex meetings record --title`, a
             // rename) and a named call's own title both win; an unnamed
             // call's app label ("Zoom") and no title at all do not.
@@ -2544,6 +2549,50 @@ mod tests {
         let start = reminders.start_for(&zoom_candidate());
         assert_eq!(start.title, "design sync");
         assert_eq!(start.meeting.calendar.unwrap().title, "design sync");
+    }
+
+    fn meet_event(id: &str, code: &str) -> CalendarMeeting {
+        let mut meeting = happening_now(id);
+        meeting.link = Some(crate::calendar::CallLink {
+            provider: CallProvider::GoogleMeet,
+            url: format!("https://meet.google.com/{code}?authuser=0"),
+        });
+        meeting
+    }
+
+    #[test]
+    fn a_reminder_recording_takes_its_events_meet_code() {
+        let start = calendar_start(&meet_event("standup", "abc-defg-hij"));
+        assert_eq!(start.meeting.meet_code.as_deref(), Some("abc-defg-hij"));
+        // The code is only recorded: the recording still watches no page.
+        assert_eq!(start.call, None);
+
+        let mut zoom = happening_now("design sync");
+        zoom.link = Some(crate::calendar::CallLink {
+            provider: CallProvider::Zoom,
+            url: "https://zoom.us/j/1".into(),
+        });
+        assert_eq!(calendar_start(&zoom).meeting.meet_code, None);
+        assert_eq!(
+            calendar_start(&happening_now("lunch")).meeting.meet_code,
+            None
+        );
+    }
+
+    #[test]
+    fn a_detected_meet_keeps_its_own_code_and_else_takes_its_events() {
+        let reminders = Reminders {
+            meetings: vec![meet_event("standup", "abc-defg-hij")],
+            ..Reminders::default()
+        };
+        let seen = reminders.start_for(&meet_candidate());
+        assert_eq!(seen.meeting.meet_code.as_deref(), Some("xyz-wxyz-xyz"));
+        // A Meet Hex saw no code for (its tab title alone) takes the event's.
+        let mut tab_title_only = meet_candidate();
+        tab_title_only.call = None;
+        let unseen = reminders.start_for(&tab_title_only);
+        assert_eq!(unseen.meeting.meet_code.as_deref(), Some("abc-defg-hij"));
+        assert_eq!(unseen.call, None);
     }
 
     #[test]

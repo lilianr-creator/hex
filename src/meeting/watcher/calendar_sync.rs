@@ -1,6 +1,6 @@
 //! Calendar meetings on the meeting controller: what a recording takes from
-//! an event (title, attendees, call app) and what an answered reminder
-//! snoozes in call detection.
+//! an event (title, attendees, call app, Meet code) and what an answered
+//! reminder snoozes in call detection.
 
 use crate::calendar::CalendarMeeting;
 use crate::meeting::{self, MeetingCalendar, MeetingStart};
@@ -18,6 +18,7 @@ pub(super) fn calendar_start(meeting: &CalendarMeeting) -> Start {
                 .and_then(|provider| provider.application())
                 .map(str::to_string),
             calendar: Some(calendar_context(meeting)),
+            meet_code: calendar_meet_code(meeting),
             title_source: meeting::TitleSource::Calendar,
         },
         title: meeting.display_title(),
@@ -28,6 +29,13 @@ pub(super) fn calendar_start(meeting: &CalendarMeeting) -> Start {
         switched_from: None,
         watched: None,
     }
+}
+
+/// The Meet code of the event's call link, so the meeting can be matched
+/// to its event however late the call starts.
+pub(super) fn calendar_meet_code(meeting: &CalendarMeeting) -> Option<String> {
+    let url = url::Url::parse(&meeting.link.as_ref()?.url).ok()?;
+    meeting::detection::meet_code(&url)
 }
 
 pub(super) fn calendar_context(meeting: &CalendarMeeting) -> MeetingCalendar {

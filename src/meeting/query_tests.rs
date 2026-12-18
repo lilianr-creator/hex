@@ -901,6 +901,7 @@ fn imported_meetings_render_speaker_consistently_across_export_query_chapters_an
         duration_ms: Some(60_000),
         app: None,
         calendar: None,
+        meet_code: None,
         status: MeetingStatus::Complete,
         system: crate::meeting::TrackManifest::default(),
         microphone: crate::meeting::TrackManifest::default(),
